@@ -62,24 +62,11 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
-<div id="notice">
-  <h2>店內須知</h2>
-  <ol>
-    <li>低消每人「一杯飲品」，禁帶外食。</li>
-    <li>本店一人作業，如有遺漏，可善意提醒。</li>
-    <li>勿擅自移動座位，人數有變請提早告知。</li>
-    <li>本店「客滿」用餐時間 2 小時。</li>
-    <li>餐後結帳、餐後結帳、餐後結帳</li>
-    <li>狗狗是大力，可以摸，嚴禁抱狗！</li>
-  </ol>
-  <button onclick="startOrder()">開始點餐</button>
-  <p style="font-size:13px;color:#8d7b70;margin-top:10px">點餐完成後，請於離開前至櫃檯結帳。</p>
-</div>
 <div id="mode">
-  <h2>用餐方式</h2>
+  <h2 style="text-align:center">取餐方式</h2>
   <div class="big">
-    <button id="btnDine" onclick="pickDining('內用')">內用</button>
-    <button id="btnTake" onclick="pickDining('外帶')">外帶</button>
+    <button id="btnDine" onclick="pickDining('內用')">立即</button>
+    <button id="btnTake" onclick="pickDining('外帶')">預約</button>
   </div>
   <div id="modeForm"></div>
 </div>
@@ -88,6 +75,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <div class="grid" id="grid"></div>
 <div id="cart">
   <div class="list" id="clist"></div>
+  <div id="pickupInfo" style="display:none;font-size:15px;color:#8d7b70;padding:0 0 6px 14px"></div>
   <div class="row"><div id="total">$0</div><button id="send" onclick="sendOrder()">送出訂單</button></div>
 </div>
 <dialog id="dlg"><div class="dlg">
@@ -110,21 +98,20 @@ const dname = document.getElementById('dname');
 const dbody = document.getElementById('dbody');
 const dadd = document.getElementById('dadd');
 let cat = MENU.categories[0] || '';
-const NOTICE_TAB = '店內須知';
 const MY_TAB = '我的訂單';
-let TABS = [NOTICE_TAB, MY_TAB].concat(MENU.categories);
+let TABS = [MY_TAB].concat(MENU.categories);
 let cart = [];
 let cur = null;
 let sel = {temp:null,sweet:'正常',po:null};
-// 用餐資訊（在開始點餐前設定）
+// 取餐資訊（在開始點餐前設定）
 let dining = '';
 let label = '';
 let phone = '';
 let pickupMin = 0;
+let pickupClock = '';
 let pickupNote = '';
 let pickedEmoji = '';
 function startOrder(){
-  document.getElementById('notice').style.display='none';
   document.getElementById('mode').style.display='flex';
   pickDining('');
 }
@@ -142,7 +129,11 @@ function pickDining(v){
   } else if (dining === '外帶') {
     f.innerHTML = '<div class="lbl2">名字</div><input id="nameInput" value="' + esc(label) + '" placeholder="怎麼稱呼你？">'
       + '<div class="lbl2">電話（10 碼）</div><input id="phoneInput" inputmode="numeric" maxlength="10" value="' + esc(phone) + '" placeholder="0912345678">'
-      + '<div class="lbl2">取餐時間</div><select id="pickupSel"><option value="0">立即</option><option value="15">15 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option><option value="60">60 分鐘</option><option value="-1">其他時間（填備註）</option></select>'
+      + '<div class="lbl2">取餐時間</div>'
+      + '<div class="emojis" style="gap:6px">'
+      + [15, 30, 45, 60].map(m => '<button class="' + (pickupMin === m && !pickupClock ? 'on' : '') + '" style="font-size:16px;padding:8px 12px" onclick="pickupMin=' + m + ';pickupClock=\'\';pickDining(\'外帶\')">' + m + ' 分後</button>').join('')
+      + '</div>'
+      + '<div class="lbl2">或指定時間</div><input type="time" id="clockInput" value="' + esc(pickupClock) + '" onchange="pickupClock=this.value;pickupMin=0;pickDining(\'外帶\')">'
       + '<div class="lbl2">備註（選填）</div><input id="noteInput" value="' + esc(pickupNote) + '" placeholder="">'
       + '<button class="go" onclick="confirmDining()">開始點餐</button>';
     const ph = document.getElementById('phoneInput');
@@ -156,34 +147,34 @@ function confirmDining(){
     const n = (document.getElementById('nameInput').value || '').trim();
     label = (pickedEmoji ? pickedEmoji + ' ' : '') + n;
     if (!label) { alert('請選一個記號或輸入名字'); return; }
+    document.getElementById('pickupInfo').style.display = 'none';
   } else if (dining === '外帶') {
     const n = (document.getElementById('nameInput').value || '').trim();
     if (!n) { alert('請輸入名字'); return; }
     label = n;
     phone = (document.getElementById('phoneInput').value || '').trim();
-    pickupMin = parseInt(document.getElementById('pickupSel').value || '0', 10);
     pickupNote = (document.getElementById('noteInput').value || '').trim();
-    if (pickupMin === -1 && !pickupNote) { alert('請在備註填寫想要的取餐時間'); return; }
+    const clock = document.getElementById('clockInput').value || '';
+    if (clock) {
+      const parts = clock.split(':');
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+      if (target <= now) target.setDate(target.getDate() + 1);
+      pickupMin = Math.min(240, Math.max(0, Math.round((target - now) / 60000)));
+    }
+    const t = new Date(Date.now() + pickupMin * 60000);
+    const info = document.getElementById('pickupInfo');
+    info.style.display = 'block';
+    info.textContent = '取餐時間：' + (pickupMin > 0
+      ? String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0')
+      : '立即');
   } else {
-    alert('請先選擇內用或外帶');
+    alert('請先選擇立即或預約');
     return;
   }
   document.getElementById('mode').style.display='none';
   cat = MENU.categories[0] || '';
   drawTabs(); drawGrid();
-}
-function noticeHtml(){  const rules = [
-    '低消每人「一杯飲品」，禁帶外食。',
-    '本店一人作業，如有遺漏，可善意提醒。',
-    '勿擅自移動座位，人數有變請提早告知。',
-    '本店「客滿」用餐時間 2 小時。',
-    '餐後結帳、餐後結帳、餐後結帳',
-    '狗狗是大力，可以摸，嚴禁抱狗！'
-  ];
-  return '<h2 style="color:var(--brown);margin:4px 0 10px">店內須知</h2>' +
-    '<ol style="line-height:1.9;font-size:15px;padding-left:22px;margin:0">' +
-    rules.map(r => '<li>'+esc(r)+'</li>').join('') +
-    '</ol>';
 }
 function money(n){ return '$' + n; }
 function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -235,16 +226,6 @@ function drawTabs(){
 }
 function drawGrid(){
   grid.innerHTML='';
-  if (cat === NOTICE_TAB) {
-    const box = document.createElement('div');
-    box.style.gridColumn = '1 / -1';
-    box.style.background = '#fff';
-    box.style.borderRadius = '12px';
-    box.style.padding = '14px';
-    box.innerHTML = noticeHtml();
-    grid.appendChild(box);
-    return;
-  }
   if (cat === MY_TAB) {
     const box = document.createElement('div');
     drawMyOrders(box);
@@ -372,8 +353,7 @@ async function sendOrder(){
     else { alert('送出失敗：'+(j.error||'')); sendBtn.disabled=false; }
   }catch(e){ alert('連線失敗，請再試一次'); sendBtn.disabled=false; }
 }
-drawTabs(); drawGrid();
-// 菜單還沒同步到時自動重試（中繼站剛重啟的情況）
+drawTabs(); drawGrid(); startOrder();
 if (!MENU.items.length) {
   const timer = setInterval(async () => {
     try {
@@ -381,7 +361,7 @@ if (!MENU.items.length) {
       if (j.ok && j.menu && (j.menu.items || []).length) {
         clearInterval(timer);
         MENU = j.menu;
-        TABS = [NOTICE_TAB, MY_TAB].concat(MENU.categories);
+        TABS = [MY_TAB].concat(MENU.categories);
         if (!TABS.includes(cat)) cat = MENU.categories[0] || '';
         drawTabs(); drawGrid();
       }

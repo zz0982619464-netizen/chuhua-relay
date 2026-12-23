@@ -78,6 +78,9 @@ def resolve_lines(raw_lines):
             qty = max(1, min(20, int(o.get("qty", 1))))
             temp = o.get("temp") if o.get("temp") in ("熱", "冰") else None
             sweet = o.get("sweet") if o.get("sweet") in ("正常", "半糖", "無糖") else None
+            doneness = o.get("doneness") if o.get("doneness") in ("全熟", "半熟") else None
+            if doneness and not item.get("donenessOption"):
+                doneness = None
             po = o.get("po")
             price = None
             if po is not None and int(po) in (item.get("priceOptions") or []):
@@ -94,7 +97,7 @@ def resolve_lines(raw_lines):
                 price = item.get("priceSingle")
             if price is None:
                 continue
-            opts = " / ".join([x for x in (temp, sweet) if x])
+            opts = " / ".join([x for x in (temp, sweet, doneness) if x])
             out.append({
                 "itemId": item["id"],
                 "itemName": item["name"],
