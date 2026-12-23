@@ -208,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "沒有有效品項（菜單可能尚未同步）"}, 400)
             dining = body.get("diningType") if body.get("diningType") in ("內用", "外帶") else "內用"
             label = str(body.get("customerLabel") or "")[:30]
-            phone = str(body.get("phone") or "")[:20] if dining == "外帶" else ""
+            phone = str(body.get("phone") or "")[:20]
             note = str(body.get("pickupNote") or "")[:50] if dining == "外帶" else ""
             pickup = normalize_pickup(body) if dining == "外帶" else None
             with lock:

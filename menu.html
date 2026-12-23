@@ -130,10 +130,11 @@ function pickDining(v){
   document.getElementById('btnTake').className = dining==='外帶' ? 'on' : '';
   const f = document.getElementById('modeForm');
   if (dining === '內用') {
-    f.innerHTML = '<div class="lbl2">選一個記號（或直接輸入名字）</div>'
+    f.innerHTML = '<div class="lbl2">選一個記號（可跳過）</div>'
       + '<div class="emojis">' + ['🤡','👽','🐢','🦄','🦞','🐧','🐌'].map(e =>
           '<button class="' + (pickedEmoji===e?'on':'') + '" onclick="typedName=document.getElementById(\'nameInput\').value;pickedEmoji=\'' + e + '\';pickDining()">' + e + '</button>').join('') + '</div>'
       + '<div class="lbl2">名字（選填）</div><input id="nameInput" value="' + esc(typedName) + '" placeholder="例如：小明">'
+      + '<div class="lbl2">電話（選填，後三碼或 10 碼）</div><input id="phoneInput" inputmode="numeric" maxlength="10" value="' + esc(phone) + '" placeholder="">'
       + '<button class="go" onclick="confirmDining()">開始點餐</button>';
   } else if (dining === '外帶') {
     f.innerHTML = '<div class="lbl2">名字</div><input id="nameInput" value="' + esc(label) + '" placeholder="怎麼稱呼你？">'
@@ -155,7 +156,8 @@ function confirmDining(){
   if (dining === '內用') {
     const n = (document.getElementById('nameInput').value || '').trim();
     label = (pickedEmoji ? pickedEmoji + ' ' : '') + n;
-    if (!label) { alert('請選一個記號或輸入名字'); return; }
+    const p = document.getElementById('phoneInput');
+    phone = p ? p.value.trim() : '';
     document.getElementById('pickupInfo').style.display = 'none';  } else if (dining === '外帶') {
     const n = (document.getElementById('nameInput').value || '').trim();
     if (!n) { alert('請輸入名字'); return; }
