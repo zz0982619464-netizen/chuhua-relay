@@ -111,6 +111,15 @@ let pickupMin = 0;
 let pickupClock = '';
 let pickupNote = '';
 let pickedEmoji = '';
+let typedName = '';
+function syncInputs(){
+  const n=document.getElementById('nameInput');
+  const p=document.getElementById('phoneInput');
+  const t=document.getElementById('noteInput');
+  if(n) label=n.value.trim();
+  if(p) phone=p.value.trim();
+  if(t) pickupNote=t.value.trim();
+}
 function startOrder(){
   document.getElementById('mode').style.display='flex';
   pickDining('');
@@ -123,17 +132,17 @@ function pickDining(v){
   if (dining === '內用') {
     f.innerHTML = '<div class="lbl2">選一個記號（或直接輸入名字）</div>'
       + '<div class="emojis">' + ['🤡','👽','🐢','🦄','🦞','🐧','🐌'].map(e =>
-          '<button class="' + (pickedEmoji===e?'on':'') + '" onclick="pickedEmoji=\'' + e + '\';pickDining()">' + e + '</button>').join('') + '</div>'
-      + '<div class="lbl2">名字（選填）</div><input id="nameInput" value="' + esc(label) + '" placeholder="例如：小明">'
+          '<button class="' + (pickedEmoji===e?'on':'') + '" onclick="typedName=document.getElementById(\'nameInput\').value;pickedEmoji=\'' + e + '\';pickDining()">' + e + '</button>').join('') + '</div>'
+      + '<div class="lbl2">名字（選填）</div><input id="nameInput" value="' + esc(typedName) + '" placeholder="例如：小明">'
       + '<button class="go" onclick="confirmDining()">開始點餐</button>';
   } else if (dining === '外帶') {
     f.innerHTML = '<div class="lbl2">名字</div><input id="nameInput" value="' + esc(label) + '" placeholder="怎麼稱呼你？">'
       + '<div class="lbl2">電話（10 碼）</div><input id="phoneInput" inputmode="numeric" maxlength="10" value="' + esc(phone) + '" placeholder="0912345678">'
       + '<div class="lbl2">取餐時間</div>'
       + '<div class="emojis" style="gap:6px">'
-      + [15, 30, 45, 60].map(m => '<button class="' + (pickupMin === m && !pickupClock ? 'on' : '') + '" style="font-size:16px;padding:8px 12px" onclick="pickupMin=' + m + ';pickupClock=\'\';pickDining(\'外帶\')">' + m + ' 分後</button>').join('')
+      + [15, 30, 45, 60].map(m => '<button class="' + (pickupMin === m && !pickupClock ? 'on' : '') + '" style="font-size:16px;padding:8px 12px" onclick="syncInputs();pickupMin=' + m + ';pickupClock=\'\';pickDining(\'外帶\')">' + m + ' 分後</button>').join('')
       + '</div>'
-      + '<div class="lbl2">或指定時間</div><input type="time" id="clockInput" value="' + esc(pickupClock) + '" onchange="pickupClock=this.value;pickupMin=0;pickDining(\'外帶\')">'
+      + '<div class="lbl2">或指定時間</div><input type="time" id="clockInput" value="' + esc(pickupClock) + '" onchange="syncInputs();pickupClock=this.value;pickupMin=0;pickDining(\'外帶\')">'
       + '<div class="lbl2">備註（選填）</div><input id="noteInput" value="' + esc(pickupNote) + '" placeholder="">'
       + '<button class="go" onclick="confirmDining()">開始點餐</button>';
     const ph = document.getElementById('phoneInput');
@@ -147,8 +156,7 @@ function confirmDining(){
     const n = (document.getElementById('nameInput').value || '').trim();
     label = (pickedEmoji ? pickedEmoji + ' ' : '') + n;
     if (!label) { alert('請選一個記號或輸入名字'); return; }
-    document.getElementById('pickupInfo').style.display = 'none';
-  } else if (dining === '外帶') {
+    document.getElementById('pickupInfo').style.display = 'none';  } else if (dining === '外帶') {
     const n = (document.getElementById('nameInput').value || '').trim();
     if (!n) { alert('請輸入名字'); return; }
     label = n;
@@ -259,7 +267,7 @@ function drawGrid(){
 }
 function openItem(it){
   cur=it;
-  sel={temp: it.priceHot!=null? '熱' : (it.priceIced!=null?'冰':null), sweet:'正常', po: it.priceOptions&&it.priceOptions.length? it.priceOptions[0]:null};
+  sel={temp: it.priceHot!=null? '熱' : (it.priceIced!=null?'冰':null), sweet:'正常', po: it.priceOptions&&it.priceOptions.length? it.priceOptions[0]:null, doneness:'全熟'};
   dname.textContent=it.name;
   renderDlg();
   dlg.showModal();
@@ -286,6 +294,11 @@ function renderDlg(){
     ['正常','半糖','無糖'].forEach(s=>{ h+='<button class="'+(sel.sweet===s?'on':'')+'" onclick="sel.sweet=\''+s+'\';renderDlg()">'+s+'</button>'; });
     h+='</div>';
   }
+  if(cur.donenessOption){
+    h+='<div class="lbl">熟度</div><div class="opt">';
+    ['全熟','半熟'].forEach(d=>{ h+='<button class="'+(sel.doneness===d?'on':'')+'" onclick="sel.doneness=\''+d+'\';renderDlg()">'+d+'</button>'; });
+    h+='</div>';
+  }
   if(cur.priceOptions && cur.priceOptions.length){
     h+='<div class="lbl">價格選項</div><div class="opt">';
     cur.priceOptions.forEach(p=>{ h+='<button class="'+(sel.po===p?'on':'')+'" onclick="sel.po='+p+';renderDlg()">'+money(p)+'</button>'; });
@@ -295,26 +308,30 @@ function renderDlg(){
   dbody.innerHTML=h;
 }
 dadd.onclick=()=>{
-  const opts=[]; if(sel.temp) opts.push(sel.temp); if(cur.sweetnessOption) opts.push(sel.sweet);
+  const opts=[]; if(sel.temp) opts.push(sel.temp); if(cur.sweetnessOption) opts.push(sel.sweet); if(cur.donenessOption) opts.push(sel.doneness);
   const key=cur.id+'|'+opts.join('/')+'|'+curPrice();
   const ex=cart.find(c=>c.key===key);
   if(ex) ex.qty++;
-  else cart.push({key:key, id:cur.id, name:cur.name, opts:opts.join(' / '), price:curPrice(), qty:1, temp:sel.temp, sweet:cur.sweetnessOption?sel.sweet:null, po:sel.po});
+  else cart.push({key:key, id:cur.id, name:cur.name, opts:opts.join(' / '), price:curPrice(), qty:1, temp:sel.temp, sweet:cur.sweetnessOption?sel.sweet:null, doneness:cur.donenessOption?sel.doneness:null, po:sel.po, bq:cur.bundleQty, bp:cur.bundlePrice});
   dlg.close(); drawCart();
 };
+function lineTotal(c){
+  if (c.bq && c.bp && c.bq > 1) return Math.floor(c.qty / c.bq) * c.bp + (c.qty % c.bq) * c.price;
+  return c.price * c.qty;
+}
 function drawCart(){
   cartEl.style.display = cart.length? 'block':'none';
   clist.innerHTML='';
   cart.forEach(c=>{
     const d=document.createElement('div');
     d.className='ci';
-    d.innerHTML='<div class="t">'+esc(c.name)+(c.opts?' <span class="o">'+esc(c.opts)+'</span>':'')+'</div><button>−</button><span style="width:28px;text-align:center">'+c.qty+'</span><button>＋</button><span style="width:64px;text-align:right;font-weight:600">'+money(c.price*c.qty)+'</span>';
+    d.innerHTML='<div class="t">'+esc(c.name)+(c.opts?' <span class="o">'+esc(c.opts)+'</span>':'')+'</div><button>−</button><span style="width:28px;text-align:center">'+c.qty+'</span><button>＋</button><span style="width:64px;text-align:right;font-weight:600">'+money(lineTotal(c))+'</span>';
     const btns=d.querySelectorAll('button');
     btns[0].onclick=()=>{ c.qty--; if(c.qty<=0) cart=cart.filter(x=>x!==c); drawCart(); };
     btns[1].onclick=()=>{ c.qty++; drawCart(); };
     clist.appendChild(d);
   });
-  totalEl.textContent=money(cart.reduce((s,c)=>s+c.price*c.qty,0));
+  totalEl.textContent=money(cart.reduce((s,c)=>s+lineTotal(c),0));
   // 讓底部購物車不遮住菜單內容
   grid.style.paddingBottom = (cart.length ? cartEl.offsetHeight + 24 : 24) + 'px';
 }
@@ -322,7 +339,7 @@ async function sendOrder(){
   if(!cart.length) return;
   sendBtn.disabled=true;
   const body={key:SHOP_KEY,diningType:dining,customerLabel:label,phone:phone,pickupNote:pickupNote,
-    lines:cart.map(c=>({itemId:c.id,qty:c.qty,temp:c.temp,sweet:c.sweet,po:c.po}))};
+    lines:cart.map(c=>({itemId:c.id,qty:c.qty,temp:c.temp,sweet:c.sweet,doneness:c.doneness,po:c.po}))};
   if(dining==='外帶') body.pickupMinutes = pickupMin > 0 ? pickupMin : 0;
   try{
     const r=await fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
